@@ -82,6 +82,7 @@
 										<th>id_wedding_scan_h</th>
 										<th data-i18n="Nama Tamu"></th>
 										<th data-i18n="Tanggal Jam Datang"></th>
+										<th data-i18n="Keterangan"></th>
 									</tr>
 								</thead>
 							</table>
@@ -404,7 +405,12 @@
 				{
 					label: getTranslation('Nama Tamu') + " <sup class='text-danger'>*<sup>",
 					name: "wedding_scan_d.nama"
-				}, 	
+				}, 	 	
+				{
+					label: getTranslation('notes'),
+					name: "wedding_scan_d.keterangan",
+					type: "textarea"
+				}
 			]
 		} );
 			
@@ -426,6 +432,26 @@
 		
 		edtwedding_scan_d.on( 'preSubmit', function (e, data, action) {
 			if(action != 'remove'){
+
+				nama = edtwedding_scan_d.field('wedding_scan_d.nama').val();
+
+				validasiRequired(
+					edtwedding_scan_d,
+					'wedding_scan_d',
+					{
+						'nama': nama
+					}
+				);
+
+				validasiUnique(
+					action,
+					edtwedding_scan_d,
+					'wedding_scan_d',
+					'nama',
+					'nama',
+					'"'+nama+'"',
+					id_wedding_scan_d
+				);
 
 			}
 			
@@ -464,6 +490,7 @@
 				{ data: "wedding_scan_d.id_wedding_scan_h",visible:false },
 				{ data: "wedding_scan_d.nama" },
 				{ data: "wedding_scan_d.tanggaljam_datang" },
+				{ data: "wedding_scan_d.keterangan" },
 			],
 			buttons: [
 				// BEGIN breaking generate button
