@@ -75,14 +75,11 @@
 				<div role="tabpanel" id="tabwedding_scan_d_1" class="tab-pane active">
 					<div class="panel-body">
 						<div class="mb-2" style="margin-bottom:15px;">
-							<button type="button" class="btn btn-primary" id="btnCetakQrTerpilih">
-								<i class="fa fa-qrcode"></i> Cetak QR Tamu Terpilih
-							</button>
 							<button type="button" class="btn btn-success" id="btnCetakQrSemua">
 								<i class="fa fa-print"></i> Cetak Semua QR Wedding
 							</button>
 							<small class="text-muted" style="display:block;margin-top:6px;">
-								Pilih satu tamu pada tabel untuk mencetak QR individual. Tombol cetak semua akan mencetak seluruh tamu pada wedding yang dipilih.
+								Pilih wedding pada tabel sebelah kiri, lalu cetak seluruh QR tamu yang terdaftar pada wedding tersebut.
 							</small>
 						</div>
 						<div class="table-responsive">
@@ -193,7 +190,7 @@
 			var guestId = String(detail.id || '').trim();
 			var guestName = String(detail.nama || '').trim();
 
-			if (!/^\\d+$/.test(guestId) || seenIds[guestId]) {
+			if (!/^\d+$/.test(guestId) || seenIds[guestId]) {
 				return;
 			}
 
@@ -286,33 +283,25 @@
 			return [];
 		}
 
-		return tblwedding_scan_d.rows().data().toArray();
+		var selectedHeaderId = String(id_wedding_scan_h);
+		var allRows = tblwedding_scan_d.rows().data().toArray();
+
+		// Ambil hanya detail tamu yang foreign key-nya sama dengan ID header terpilih.
+		return allRows.filter(function(row) {
+			var detail = row.wedding_scan_d || row;
+			return String(detail.id_wedding_scan_h || '') === selectedHeaderId;
+		});
 	}
 
 	// get tableRelation
 	tableRelation('wedding_scan_h');
 
 	$(document).ready(function() {
-		$('#btnCetakQrTerpilih').on('click', function() {
-			if (!id_wedding_scan_h) {
-				toastr.warning('Pilih wedding terlebih dahulu.');
-				return;
-			}
-
-			var selectedGuests = tblwedding_scan_d.rows({ selected: true }).data().toArray();
-
-			if (selectedGuests.length === 0) {
-				toastr.warning('Pilih satu atau beberapa tamu pada tabel Peserta terlebih dahulu.');
-				return;
-			}
-
-			printWeddingQrCards(selectedGuests, getWeddingTitleForQr());
-		});
-
 		$('#btnCetakQrSemua').on('click', function() {
 			var allGuests = getSelectedWeddingGuests();
 
 			if (allGuests.length === 0) {
+				toastr.warning('Tidak ada data tamu pada wedding yang dipilih.');
 				return;
 			}
 
