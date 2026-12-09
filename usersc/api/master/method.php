@@ -270,119 +270,80 @@ class WeddingAPI
     // =====================================================
 
     public function login()
-    {
-        $input = $this->input();
+	{
+		$input = $this->input();
 
-        $username = trim($input['username'] ?? '');
-        $password = (string) ($input['password'] ?? '');
+		$username = trim($input['username'] ?? '');
+		$password = (string) ($input['password'] ?? '');
 
-        if ($username === '' || $password === '') {
-            $this->response(
-                0,
-                'Username dan password wajib diisi.',
-                null,
-                400
-            );
-        }
+		if ($username === '' || $password === '') {
+			$this->response(
+				0,
+				'Username dan password wajib diisi.',
+				null,
+				400
+			);
+		}
 
-        $usernameSQL = $this->sqlString($username);
+		$usernameSQL = $this->sqlString($username);
 
-        $result = $this->rows("
-            SELECT
-                id,
-                kode,
-                nama,
-                nama_pria,
-                nama_wanita,
-                acara,
-                tempat,
-                tanggal,
-                jam,
-                email,
-                password,
-                keterangan
-            FROM wedding_scan_h
-            WHERE email = {$usernameSQL}
-            LIMIT 1
-        ");
+		$result = $this->rows("
+			SELECT
+				id,
+				kode,
+				nama,
+				nama_pria,
+				nama_wanita,
+				acara,
+				tempat,
+				tanggal,
+				jam,
+				email,
+				password,
+				keterangan
+			FROM wedding_scan_h
+			WHERE email = {$usernameSQL}
+			LIMIT 1
+		");
 
-        $wedding = $result[0] ?? null;
+		$wedding = $result[0] ?? null;
 
-        if (!$wedding) {
-            $this->response(
-                0,
-                'Username atau password salah.',
-                null,
-                401
-            );
-        }
+		if (!$wedding) {
+			$this->response(
+				0,
+				'Username atau password salah.',
+				null,
+				401
+			);
+		}
 
-        $storedPassword = (string) ($wedding['password'] ?? '');
+		$storedPassword = (string) ($wedding['password'] ?? '');
 
-        if ($storedPassword === '') {
-            $this->response(
-                0,
-                'Password akun belum diatur.',
-                null,
-                401
-            );
-        }
+		// Validasi password langsung tanpa hashing.
+		if (!hash_equals($storedPassword, $password)) {
+			$this->response(
+				0,
+				'Username atau password salah.',
+				null,
+				401
+			);
+		}
 
-        // Mendukung password hash dan password plaintext lama.
-        $passwordInfo = password_get_info($storedPassword);
-        $isHashed = !empty($passwordInfo['algo']);
+		// Buat token login.
+		$token = $this->createToken($wedding['id']);
 
-        if ($isHashed) {
-            $passwordValid = password_verify(
-                $password,
-                $storedPassword
-            );
-        } else {
-            $passwordValid = hash_equals(
-                $storedPassword,
-                $password
-            );
-        }
+		// Jangan tampilkan password dalam response.
+		unset($wedding['password']);
 
-        if (!$passwordValid) {
-            $this->response(
-                0,
-                'Username atau password salah.',
-                null,
-                401
-            );
-        }
-
-        // Upgrade password plaintext menjadi hash.
-        if (!$isHashed) {
-            $newPassword = password_hash(
-                $password,
-                PASSWORD_DEFAULT
-            );
-
-            $passwordSQL = $this->sqlString($newPassword);
-            $weddingId = (int) $wedding['id'];
-
-            $this->query("
-                UPDATE wedding_scan_h
-                SET password = {$passwordSQL}
-                WHERE id = {$weddingId}
-            ");
-        }
-
-        $token = $this->createToken($wedding['id']);
-
-        unset($wedding['password']);
-
-        $this->response(
-            1,
-            'Login berhasil.',
-            [
-                'token' => $token,
-                'wedding' => $wedding
-            ]
-        );
-    }
+		$this->response(
+			1,
+			'Login berhasil.',
+			[
+				'token' => $token,
+				'wedding' => $wedding
+			]
+		);
+	}
 
     // =====================================================
     // GET WEDDING PROFILE
