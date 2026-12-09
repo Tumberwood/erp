@@ -75,7 +75,7 @@
 				<div role="tabpanel" id="tabwedding_scan_d_1" class="tab-pane active">
 					<div class="panel-body">
 						<div class="mb-2" style="margin-bottom:15px;">
-							<button type="button" class="btn btn-success" id="btnCetakQrSemua">
+							<button type="button" class="btn btn-primary" id="btnCetakQrSemua">
 								<i class="fa fa-print"></i> Cetak Semua QR Wedding
 							</button>
 							<small class="text-muted" style="display:block;margin-top:6px;">

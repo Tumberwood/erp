@@ -380,6 +380,114 @@ class WeddingAPI
         );
     }
 
+
+    // =====================================================
+    // UPLOAD FOTO TAMU KE usersc/files/wedding/{weddingId}/
+    // =====================================================
+
+    private function uploadGuestPhoto($weddingId, $guestId)
+    {
+        if (!isset($_FILES['photo']) || !is_uploaded_file($_FILES['photo']['tmp_name'])) {
+            $this->response(0, 'Foto tamu wajib diunggah.', null, 400);
+        }
+
+        $file = $_FILES['photo'];
+
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $this->response(0, 'Upload foto gagal. Kode: ' . (int) $file['error'], null, 400);
+        }
+
+        if (($file['size'] ?? 0) <= 0 || $file['size'] > 10 * 1024 * 1024) {
+            $this->response(0, 'Ukuran foto harus lebih dari 0 dan maksimal 10 MB.', null, 400);
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($file['tmp_name']);
+
+        $allowed = [
+            'image/jpeg' => 'JPG',
+            'image/png'  => 'PNG',
+            'image/webp' => 'WEBP'
+        ];
+
+        if (!isset($allowed[$mime])) {
+            $this->response(0, 'Format foto harus JPG, PNG, atau WEBP.', null, 415);
+        }
+
+        // method.php berada di usersc/api/master/.
+        // dirname(__DIR__, 2) mengarah ke folder usersc.
+        $userscDir = dirname(__DIR__, 2);
+        $relativeDir = 'files/wedding/' . (int) $weddingId;
+        $targetDir = $userscDir . DIRECTORY_SEPARATOR .
+            str_replace('/', DIRECTORY_SEPARATOR, $relativeDir);
+
+        if (!is_dir($targetDir) &&
+            !mkdir($targetDir, 0755, true) &&
+            !is_dir($targetDir)) {
+            $this->response(0, 'Folder penyimpanan foto tidak dapat dibuat.', null, 500);
+        }
+
+        // Cari urutan nama file berikutnya tanpa menimpa file lama.
+        $sequence = 1;
+        do {
+            $filename = $sequence . '.' . strtolower($allowed[$mime]);
+            $targetPath = $targetDir . DIRECTORY_SEPARATOR . $filename;
+            $sequence++;
+        } while (file_exists($targetPath));
+
+        if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+            $this->response(0, 'Foto gagal disimpan ke server.', null, 500);
+        }
+
+        $webPath = '/usersc/' . $relativeDir . '/' . $filename;
+        $systemPath = $targetPath;
+        $extn = $allowed[$mime];
+        $filesize = (int) filesize($targetPath);
+
+        $filenameSQL = $this->sqlString($filename);
+        $webPathSQL = $this->sqlString($webPath);
+        $systemPathSQL = $this->sqlString($systemPath);
+        $extnSQL = $this->sqlString($extn);
+
+        // Catat metadata foto pada tabel files.
+        $this->query("
+            INSERT INTO files (
+                kode, nama, keterangan, created_by,
+                transaction_state, approval_state,
+                start_at, finish_at, is_defaultprogram, is_default,
+                filename, filesize, web_path, system_path, extn, tbl_nama
+            ) VALUES (
+                NULL, NULL, NULL, NULL,
+                0, 0,
+                NULL, NULL, NULL, NULL,
+                {$filenameSQL}, {$filesize}, {$webPathSQL}, {$systemPathSQL},
+                {$extnSQL}, 'wedding_scan_d'
+            )
+        ");
+
+        $insertResult = $this->rows("SELECT LAST_INSERT_ID() AS id");
+        $fileId = (int) ($insertResult[0]['id'] ?? 0);
+
+        if ($fileId <= 0) {
+            @unlink($targetPath);
+            $this->response(0, 'Data foto gagal dicatat ke tabel files.', null, 500);
+        }
+
+        // Hubungkan file dengan record tamu.
+        $this->query("
+            UPDATE wedding_scan_d
+            SET id_files = {$fileId}
+            WHERE id = {$guestId}
+              AND id_wedding_scan_h = {$weddingId}
+        ");
+
+        return [
+            'id_files' => $fileId,
+            'filename' => $filename,
+            'web_path' => $webPath
+        ];
+    }
+
     // =====================================================
     // GET GUEST LIST
     // GET ?method=get_guests
@@ -396,11 +504,15 @@ class WeddingAPI
                 d.nama,
                 d.keterangan,
                 d.tanggaljam_datang,
+                d.id_files,
+                f.filename AS photo_filename,
+                f.web_path AS photo_url,
                 CASE
                     WHEN d.tanggaljam_datang IS NULL THEN 0
                     ELSE 1
                 END AS is_checkin
             FROM wedding_scan_d d
+            LEFT JOIN files f ON f.id = d.id_files
             WHERE d.id_wedding_scan_h = {$weddingId}
             ORDER BY d.nama ASC
         ");
@@ -426,27 +538,17 @@ class WeddingAPI
     {
         $weddingId = $this->authenticate();
 
-        $input = $this->input();
-
-        $guestId = (int) ($input['id'] ?? 0);
+        // Multipart POST: field id dan file photo.
+        $guestId = (int) ($_POST['id'] ?? 0);
 
         if ($guestId <= 0) {
-            $this->response(
-                0,
-                'ID tamu wajib diisi.',
-                null,
-                400
-            );
+            $this->response(0, 'ID tamu wajib diisi.', null, 400);
         }
 
-        // Pastikan tamu milik wedding yang sedang login.
+        // Pastikan tamu memang milik wedding dari token login.
         $result = $this->rows("
-            SELECT
-                id,
-                id_wedding_scan_h,
-                nama,
-                keterangan,
-                tanggaljam_datang
+            SELECT id, id_wedding_scan_h, nama, keterangan,
+                   tanggaljam_datang, id_files
             FROM wedding_scan_d
             WHERE id = {$guestId}
               AND id_wedding_scan_h = {$weddingId}
@@ -456,29 +558,22 @@ class WeddingAPI
         $guest = $result[0] ?? null;
 
         if (!$guest) {
-            $this->response(
-                0,
-                'Tamu tidak ditemukan pada acara ini.',
-                null,
-                404
-            );
+            $this->response(0, 'Tamu tidak ditemukan pada acara ini.', null, 404);
         }
 
-        // Cegah check-in ganda.
         if (!empty($guest['tanggaljam_datang'])) {
-            $this->response(
-                1,
-                'Tamu sudah melakukan check-in.',
-                [
-                    'id' => (int) $guest['id'],
-                    'nama' => $guest['nama'],
-                    'tanggaljam_datang' => $guest['tanggaljam_datang'],
-                    'already_checkin' => true
-                ]
-            );
+            $this->response(1, 'Tamu sudah melakukan check-in.', [
+                'id' => (int) $guest['id'],
+                'nama' => $guest['nama'],
+                'tanggaljam_datang' => $guest['tanggaljam_datang'],
+                'id_files' => (int) ($guest['id_files'] ?? 0),
+                'already_checkin' => true
+            ]);
         }
 
-        // Update check-in.
+        // Foto disimpan terlebih dahulu dan dihubungkan ke wedding_scan_d.
+        $photo = $this->uploadGuestPhoto($weddingId, $guestId);
+
         $this->query("
             UPDATE wedding_scan_d
             SET tanggaljam_datang = NOW()
@@ -487,12 +582,8 @@ class WeddingAPI
               AND tanggaljam_datang IS NULL
         ");
 
-        // Ambil data terbaru setelah update.
         $result = $this->rows("
-            SELECT
-                id,
-                nama,
-                tanggaljam_datang
+            SELECT id, nama, tanggaljam_datang, id_files
             FROM wedding_scan_d
             WHERE id = {$guestId}
               AND id_wedding_scan_h = {$weddingId}
@@ -502,24 +593,19 @@ class WeddingAPI
         $checkedIn = $result[0] ?? null;
 
         if (!$checkedIn || empty($checkedIn['tanggaljam_datang'])) {
-            $this->response(
-                0,
-                'Check-in gagal.',
-                null,
-                409
-            );
+            $this->response(0, 'Foto tersimpan, tetapi proses check-in gagal.', [
+                'photo' => $photo
+            ], 409);
         }
 
-        $this->response(
-            1,
-            'Check-in berhasil.',
-            [
-                'id' => (int) $checkedIn['id'],
-                'nama' => $checkedIn['nama'],
-                'tanggaljam_datang' => $checkedIn['tanggaljam_datang'],
-                'already_checkin' => false
-            ]
-        );
+        $this->response(1, 'Check-in dan upload foto berhasil.', [
+            'id' => (int) $checkedIn['id'],
+            'nama' => $checkedIn['nama'],
+            'tanggaljam_datang' => $checkedIn['tanggaljam_datang'],
+            'id_files' => (int) $checkedIn['id_files'],
+            'photo' => $photo,
+            'already_checkin' => false
+        ]);
     }
 
     // =====================================================
