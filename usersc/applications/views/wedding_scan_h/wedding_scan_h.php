@@ -74,6 +74,17 @@
 			<div class="tab-content">
 				<div role="tabpanel" id="tabwedding_scan_d_1" class="tab-pane active">
 					<div class="panel-body">
+						<div class="mb-2" style="margin-bottom:15px;">
+							<button type="button" class="btn btn-primary" id="btnCetakQrTerpilih">
+								<i class="fa fa-qrcode"></i> Cetak QR Tamu Terpilih
+							</button>
+							<button type="button" class="btn btn-success" id="btnCetakQrSemua">
+								<i class="fa fa-print"></i> Cetak Semua QR Wedding
+							</button>
+							<small class="text-muted" style="display:block;margin-top:6px;">
+								Pilih satu tamu pada tabel untuk mencetak QR individual. Tombol cetak semua akan mencetak seluruh tamu pada wedding yang dipilih.
+							</small>
+						</div>
 						<div class="table-responsive">
 							<table id="tblwedding_scan_d" class="table table-striped table-bordered table-hover nowrap" width="100%">
 								<thead>
@@ -116,6 +127,9 @@
 
 <?php require_once $abs_us_root . $us_url_root . 'usersc/applications/views/wedding_scan_h/fn/wedding_scan_h_fn.php'; ?>
 
+<!-- Library pembuat QR Code untuk kartu undangan -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
 <!-- BEGIN javascript here -->
 <script type="text/javascript">
 	cekNotification();
@@ -124,10 +138,187 @@
 	var edtwedding_scan_d, tblwedding_scan_d, show_deleted_wedding_scan_d = 0, id_wedding_scan_d;
 	// ------------- end of default variable
 
+	/*
+	 * QR Code berisi ID numerik wedding_scan_d.id saja.
+	 * Ini sengaja disamakan dengan Flutter:
+	 * GuestStore.findGuest() mencari QR berdasarkan ID tamu.
+	 */
+	function escapeHtmlQr(value) {
+		return String(value == null ? '' : value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#039;');
+	}
+
+	function getWeddingTitleForQr() {
+		var selected = tblwedding_scan_h.row({ selected: true }).data();
+
+		if (!selected) {
+			return 'Wedding ID ' + (id_wedding_scan_h || '');
+		}
+
+		var pria = selected.wedding_scan_h.nama_pria || '';
+		var wanita = selected.wedding_scan_h.nama_wanita || '';
+
+		return (pria + ' & ' + wanita).replace(/^ & | & $/g, '') ||
+			('Wedding ID ' + selected.wedding_scan_h.id);
+	}
+
+	function printWeddingQrCards(guests, title) {
+		if (typeof QRCode === 'undefined') {
+			toastr.error('Library QR Code belum berhasil dimuat. Periksa koneksi internet lalu muat ulang halaman.');
+			return;
+		}
+
+		if (!guests || guests.length === 0) {
+			toastr.warning('Tidak ada data tamu untuk dicetak.');
+			return;
+		}
+
+		// Buka jendela cetak langsung dari aksi klik agar tidak diblokir browser.
+		var printWindow = window.open('', '_blank');
+
+		if (!printWindow) {
+			toastr.error('Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.');
+			return;
+		}
+
+		var validGuests = [];
+		var seenIds = {};
+
+		guests.forEach(function(row) {
+			var detail = row.wedding_scan_d || row;
+			var guestId = String(detail.id || '').trim();
+			var guestName = String(detail.nama || '').trim();
+
+			if (!/^\\d+$/.test(guestId) || seenIds[guestId]) {
+				return;
+			}
+
+			seenIds[guestId] = true;
+			validGuests.push({
+				id: guestId,
+				nama: guestName || ('Tamu ' + guestId)
+			});
+		});
+
+		if (validGuests.length === 0) {
+			printWindow.close();
+			toastr.warning('Data ID tamu tidak valid atau belum tersedia.');
+			return;
+		}
+
+		var qrHolder = document.createElement('div');
+		qrHolder.style.position = 'absolute';
+		qrHolder.style.left = '-10000px';
+		qrHolder.style.top = '0';
+		document.body.appendChild(qrHolder);
+
+		var cards = [];
+
+		validGuests.forEach(function(guest) {
+			var qrElement = document.createElement('div');
+			qrHolder.appendChild(qrElement);
+
+			// Payload hanya ID detail numerik agar kompatibel dengan Flutter.
+			new QRCode(qrElement, {
+				text: guest.id,
+				width: 180,
+				height: 180,
+				correctLevel: QRCode.CorrectLevel.H
+			});
+
+			var canvas = qrElement.querySelector('canvas');
+			var img = qrElement.querySelector('img');
+			var qrDataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+
+			if (qrDataUrl) {
+				cards.push(
+					'<div class="qr-card">' +
+						'<div class="guest-name">' + escapeHtmlQr(guest.nama) + '</div>' +
+						'<img class="qr-image" src="' + qrDataUrl + '" alt="QR ' + escapeHtmlQr(guest.id) + '">' +
+						'<div class="guest-id">ID Tamu: ' + escapeHtmlQr(guest.id) + '</div>' +
+					'</div>'
+				);
+			}
+		});
+
+		document.body.removeChild(qrHolder);
+
+		if (cards.length === 0) {
+			printWindow.close();
+			toastr.error('QR Code gagal dibuat.');
+			return;
+		}
+
+		var printHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+			'<title>Cetak QR Code - ' + escapeHtmlQr(title) + '</title>' +
+			'<style>' +
+			'@page{size:A4 portrait;margin:12mm;}' +
+			'*{box-sizing:border-box;}' +
+			'body{font-family:Arial,sans-serif;color:#222;margin:0;}' +
+			'.header{text-align:center;margin-bottom:18px;border-bottom:1px solid #ddd;padding-bottom:12px;}' +
+			'.header h2{font-size:18px;margin:0 0 5px;}' +
+			'.header p{font-size:11px;margin:0;color:#666;}' +
+			'.qr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}' +
+			'.qr-card{border:1px solid #bbb;border-radius:6px;min-height:225px;padding:12px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;break-inside:avoid;page-break-inside:avoid;}' +
+			'.guest-name{font-size:13px;font-weight:bold;min-height:32px;display:flex;align-items:center;justify-content:center;margin-bottom:5px;}' +
+			'.qr-image{width:150px;height:150px;object-fit:contain;}' +
+			'.guest-id{font-size:10px;color:#555;margin-top:5px;}' +
+			'@media print{.no-print{display:none!important;}}' +
+			'</style></head><body>' +
+			'<div class="header"><h2>' + escapeHtmlQr(title) + '</h2>' +
+			'<p>QR Code Undangan | Total tamu: ' + cards.length + '</p></div>' +
+			'<div class="qr-grid">' + cards.join('') + '</div>' +
+			'<script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script>' +
+			'</body></html>';
+
+		printWindow.document.open();
+		printWindow.document.write(printHtml);
+		printWindow.document.close();
+	}
+
+	function getSelectedWeddingGuests() {
+		if (!id_wedding_scan_h) {
+			toastr.warning('Pilih data wedding terlebih dahulu pada tabel sebelah kiri.');
+			return [];
+		}
+
+		return tblwedding_scan_d.rows().data().toArray();
+	}
+
 	// get tableRelation
 	tableRelation('wedding_scan_h');
 
 	$(document).ready(function() {
+		$('#btnCetakQrTerpilih').on('click', function() {
+			if (!id_wedding_scan_h) {
+				toastr.warning('Pilih wedding terlebih dahulu.');
+				return;
+			}
+
+			var selectedGuests = tblwedding_scan_d.rows({ selected: true }).data().toArray();
+
+			if (selectedGuests.length === 0) {
+				toastr.warning('Pilih satu atau beberapa tamu pada tabel Peserta terlebih dahulu.');
+				return;
+			}
+
+			printWeddingQrCards(selectedGuests, getWeddingTitleForQr());
+		});
+
+		$('#btnCetakQrSemua').on('click', function() {
+			var allGuests = getSelectedWeddingGuests();
+
+			if (allGuests.length === 0) {
+				return;
+			}
+
+			printWeddingQrCards(allGuests, getWeddingTitleForQr());
+		});
+
 		start_date = moment($('#start_date').val(), 'DD MMM YYYY').format('YYYY-MM-DD');
 		end_date = moment($('#end_date').val(), 'DD MMM YYYY').format('YYYY-MM-DD');
 		
