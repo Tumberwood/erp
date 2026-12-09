@@ -38,6 +38,8 @@
 				Field::inst( 'wedding_scan_d.start_at' ),
 				Field::inst( 'wedding_scan_d.finish_at' ),
 				Field::inst( 'wedding_scan_d.is_defaultprogram' ),
+				Field::inst( 'wedding_scan_d.email' ),
+				Field::inst( 'wedding_scan_d.no_wa' ),
 				Field::inst( 'wedding_scan_d.tanggaljam_datang' )
 					->getFormatter( 'Format::datetime', array(
 						'from' => 'Y-m-d H:i:s',

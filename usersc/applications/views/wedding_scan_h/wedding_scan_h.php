@@ -89,6 +89,8 @@
 										<th>ID</th>
 										<th>id_wedding_scan_h</th>
 										<th data-i18n="Nama Tamu"></th>
+										<th data-i18n="No Whatsapp"></th>
+										<th data-i18n="Email"></th>
 										<th data-i18n="Tanggal Jam Datang"></th>
 										<th data-i18n="Keterangan"></th>
 									</tr>
@@ -587,7 +589,15 @@
 					name: "wedding_scan_d.nama"
 				}, 	 	
 				{
-					label: getTranslation('notes'),
+					label: getTranslation('No Whatsapp') + " <sup class='text-danger'>*<sup>",
+					name: "wedding_scan_d.no_wa"
+				}, 	 	
+				{
+					label: getTranslation('Email') + " <sup class='text-danger'>*<sup>",
+					name: "wedding_scan_d.email"
+				}, 	 	
+				{
+					label: getTranslation('notes') + " <sup class='text-danger'>*<sup>",
 					name: "wedding_scan_d.keterangan",
 					type: "textarea"
 				}
@@ -614,12 +624,18 @@
 			if(action != 'remove'){
 
 				nama = edtwedding_scan_d.field('wedding_scan_d.nama').val();
+				no_wa = edtwedding_scan_d.field('wedding_scan_d.no_wa').val();
+				email = edtwedding_scan_d.field('wedding_scan_d.email').val();
+				keterangan = edtwedding_scan_d.field('wedding_scan_d.keterangan').val();
 
 				validasiRequired(
 					edtwedding_scan_d,
 					'wedding_scan_d',
 					{
-						'nama': nama
+						'nama': nama,
+						'no_wa': no_wa,
+						'email': email,
+						'keterangan': keterangan,
 					}
 				);
 
@@ -669,6 +685,8 @@
 				{ data: "wedding_scan_d.id",visible:false },
 				{ data: "wedding_scan_d.id_wedding_scan_h",visible:false },
 				{ data: "wedding_scan_d.nama" },
+				{ data: "wedding_scan_d.no_wa" },
+				{ data: "wedding_scan_d.email" },
 				{ data: "wedding_scan_d.tanggaljam_datang" },
 				{ data: "wedding_scan_d.keterangan" },
 			],
