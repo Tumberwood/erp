@@ -53,8 +53,8 @@
                         <thead>
                             <tr>
 								<th>ID</th>
-								<th data-i18n="Tanggal"></th>
 								<th data-i18n="Acara"></th>
+								<th data-i18n="Tanggal"></th>
 								<th data-i18n="Jam"></th>
 								<th data-i18n="Tempat"></th>
                                 <th data-i18n="Mempelai Pria"></th>
