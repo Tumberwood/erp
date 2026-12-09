@@ -506,7 +506,21 @@ class WeddingAPI
                 d.tanggaljam_datang,
                 d.id_files,
                 f.filename AS photo_filename,
-                f.web_path AS photo_url,
+                CASE
+					WHEN f.web_path IS NULL OR f.web_path = '' THEN NULL
+					WHEN f.web_path LIKE 'http://%'
+					OR f.web_path LIKE 'https://%'
+					THEN f.web_path
+					ELSE CONCAT(
+						'https://erp.ferryibnu.site',
+						CASE
+							WHEN LEFT(f.web_path, 1) = '/'
+							THEN f.web_path
+							ELSE CONCAT('/', f.web_path)
+						END
+					)
+				END AS photo_url,
+
                 CASE
                     WHEN d.tanggaljam_datang IS NULL THEN 0
                     ELSE 1
