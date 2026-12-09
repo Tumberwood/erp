@@ -12,10 +12,7 @@ header('Content-Type: application/json; charset=utf-8');
 // CONFIGURATION
 // =====================================================
 
-// Ganti dengan secret random yang panjang.
-// Gunakan secret yang sama selama token masih digunakan.
 define('WEDDING_API_SECRET', 'GANTI_DENGAN_SECRET_RANDOM_YANG_PANJANG');
-
 define('WEDDING_TOKEN_EXPIRE', 604800); // 7 hari
 
 
@@ -23,19 +20,33 @@ class WeddingAPI
 {
     // =====================================================
     // DATABASE
+    // Mengikuti pola DataTables:
+    // $db->raw()->exec($sql);
+    // $result = $query->fetchAll();
     // =====================================================
 
-    private function db()
+    private function query($sql)
     {
         global $db;
 
-        // Menggunakan koneksi PDO dari UserSpice.
-        return $db->raw();
+        return $db->raw()->exec($sql);
     }
 
+    private function rows($sql)
+    {
+        $query = $this->query($sql);
+
+        return $query->fetchAll();
+    }
+
+    // Escape nilai string untuk SQL.
+    private function sqlString($value)
+    {
+        return "'" . str_replace("'", "''", (string) $value) . "'";
+    }
 
     // =====================================================
-    // RESPONSE JSON
+    // RESPONSE
     // =====================================================
 
     private function response($status, $message, $data = null, $httpCode = 200)
@@ -51,7 +62,6 @@ class WeddingAPI
         exit;
     }
 
-
     // =====================================================
     // INPUT JSON / POST
     // =====================================================
@@ -59,7 +69,6 @@ class WeddingAPI
     private function input()
     {
         $raw = file_get_contents('php://input');
-
         $json = json_decode($raw, true);
 
         if (is_array($json)) {
@@ -68,7 +77,6 @@ class WeddingAPI
 
         return $_POST;
     }
-
 
     // =====================================================
     // HEADER
@@ -96,7 +104,6 @@ class WeddingAPI
 
         return $headers;
     }
-
 
     // =====================================================
     // CREATE TOKEN
@@ -127,9 +134,8 @@ class WeddingAPI
         return $encoded . '.' . $signature;
     }
 
-
     // =====================================================
-    // VALIDATE TOKEN
+    // AUTHENTICATE TOKEN
     // =====================================================
 
     private function authenticate()
@@ -164,7 +170,6 @@ class WeddingAPI
         }
 
         $token = trim($matches[1]);
-
         $parts = explode('.', $token);
 
         if (count($parts) !== 2) {
@@ -196,6 +201,12 @@ class WeddingAPI
 
         $payloadEncoded = strtr($encoded, '-_', '+/');
 
+        $padding = strlen($payloadEncoded) % 4;
+
+        if ($padding > 0) {
+            $payloadEncoded .= str_repeat('=', 4 - $padding);
+        }
+
         $payload = json_decode(
             base64_decode($payloadEncoded),
             true
@@ -226,7 +237,6 @@ class WeddingAPI
         return (int) $payload['id_wedding_scan_h'];
     }
 
-
     // =====================================================
     // LOGIN
     // POST ?method=login
@@ -237,7 +247,7 @@ class WeddingAPI
         $input = $this->input();
 
         $username = trim($input['username'] ?? '');
-        $password = $input['password'] ?? '';
+        $password = (string) ($input['password'] ?? '');
 
         if ($username === '' || $password === '') {
             $this->response(
@@ -248,8 +258,9 @@ class WeddingAPI
             );
         }
 
-        // Username menggunakan email generated column.
-        $stmt = $this->db()->prepare("
+        $usernameSQL = $this->sqlString($username);
+
+        $result = $this->rows("
             SELECT
                 id,
                 kode,
@@ -264,13 +275,11 @@ class WeddingAPI
                 password,
                 keterangan
             FROM wedding_scan_h
-            WHERE email = ?
+            WHERE email = {$usernameSQL}
             LIMIT 1
         ");
 
-        $stmt->execute([$username]);
-
-        $wedding = $stmt->fetch(PDO::FETCH_ASSOC);
+        $wedding = $result[0] ?? null;
 
         if (!$wedding) {
             $this->response(
@@ -292,9 +301,8 @@ class WeddingAPI
             );
         }
 
-        // Mendukung password_hash dan password lama plaintext.
+        // Mendukung password hash dan password plaintext lama.
         $passwordInfo = password_get_info($storedPassword);
-
         $isHashed = !empty($passwordInfo['algo']);
 
         if ($isHashed) {
@@ -305,7 +313,7 @@ class WeddingAPI
         } else {
             $passwordValid = hash_equals(
                 $storedPassword,
-                (string) $password
+                $password
             );
         }
 
@@ -318,23 +326,21 @@ class WeddingAPI
             );
         }
 
-        // Upgrade password plaintext menjadi password hash.
+        // Upgrade password plaintext menjadi hash.
         if (!$isHashed) {
             $newPassword = password_hash(
                 $password,
                 PASSWORD_DEFAULT
             );
 
-            $update = $this->db()->prepare("
-                UPDATE wedding_scan_h
-                SET password = ?
-                WHERE id = ?
-            ");
+            $passwordSQL = $this->sqlString($newPassword);
+            $weddingId = (int) $wedding['id'];
 
-            $update->execute([
-                $newPassword,
-                $wedding['id']
-            ]);
+            $this->query("
+                UPDATE wedding_scan_h
+                SET password = {$passwordSQL}
+                WHERE id = {$weddingId}
+            ");
         }
 
         $token = $this->createToken($wedding['id']);
@@ -351,7 +357,6 @@ class WeddingAPI
         );
     }
 
-
     // =====================================================
     // GET WEDDING PROFILE
     // GET ?method=get_wedding
@@ -361,7 +366,7 @@ class WeddingAPI
     {
         $weddingId = $this->authenticate();
 
-        $stmt = $this->db()->prepare("
+        $result = $this->rows("
             SELECT
                 id,
                 kode,
@@ -375,13 +380,11 @@ class WeddingAPI
                 email,
                 keterangan
             FROM wedding_scan_h
-            WHERE id = ?
+            WHERE id = {$weddingId}
             LIMIT 1
         ");
 
-        $stmt->execute([$weddingId]);
-
-        $data = $stmt->fetch(PDO::FETCH_ASSOC);
+        $data = $result[0] ?? null;
 
         if (!$data) {
             $this->response(
@@ -399,7 +402,6 @@ class WeddingAPI
         );
     }
 
-
     // =====================================================
     // GET GUEST LIST
     // GET ?method=get_guests
@@ -409,7 +411,7 @@ class WeddingAPI
     {
         $weddingId = $this->authenticate();
 
-        $stmt = $this->db()->prepare("
+        $result = $this->rows("
             SELECT
                 d.id,
                 d.id_wedding_scan_h,
@@ -421,27 +423,22 @@ class WeddingAPI
                     ELSE 1
                 END AS is_checkin
             FROM wedding_scan_d d
-            WHERE d.id_wedding_scan_h = ?
+            WHERE d.id_wedding_scan_h = {$weddingId}
             ORDER BY d.nama ASC
         ");
-
-        $stmt->execute([$weddingId]);
-
-        $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $this->response(
             1,
             'Daftar tamu berhasil diambil.',
-            $data
+            $result
         );
     }
-
 
     // =====================================================
     // CHECK-IN GUEST
     // POST ?method=checkin
     //
-    // JSON:
+    // BODY:
     // {
     //     "id": 1
     // }
@@ -464,8 +461,8 @@ class WeddingAPI
             );
         }
 
-        // Pastikan tamu merupakan milik wedding yang login.
-        $stmt = $this->db()->prepare("
+        // Pastikan tamu milik wedding yang sedang login.
+        $result = $this->rows("
             SELECT
                 id,
                 id_wedding_scan_h,
@@ -473,17 +470,12 @@ class WeddingAPI
                 keterangan,
                 tanggaljam_datang
             FROM wedding_scan_d
-            WHERE id = ?
-              AND id_wedding_scan_h = ?
+            WHERE id = {$guestId}
+              AND id_wedding_scan_h = {$weddingId}
             LIMIT 1
         ");
 
-        $stmt->execute([
-            $guestId,
-            $weddingId
-        ]);
-
-        $guest = $stmt->fetch(PDO::FETCH_ASSOC);
+        $guest = $result[0] ?? null;
 
         if (!$guest) {
             $this->response(
@@ -508,53 +500,30 @@ class WeddingAPI
             );
         }
 
-        // Update check-in secara atomik.
-        $update = $this->db()->prepare("
+        // Update check-in.
+        $this->query("
             UPDATE wedding_scan_d
             SET tanggaljam_datang = NOW()
-            WHERE id = ?
-              AND id_wedding_scan_h = ?
+            WHERE id = {$guestId}
+              AND id_wedding_scan_h = {$weddingId}
               AND tanggaljam_datang IS NULL
         ");
 
-        $update->execute([
-            $guestId,
-            $weddingId
-        ]);
+        // Ambil data terbaru setelah update.
+        $result = $this->rows("
+            SELECT
+                id,
+                nama,
+                tanggaljam_datang
+            FROM wedding_scan_d
+            WHERE id = {$guestId}
+              AND id_wedding_scan_h = {$weddingId}
+            LIMIT 1
+        ");
 
-        if ($update->rowCount() === 0) {
-            // Periksa ulang untuk mengantisipasi scan bersamaan.
-            $check = $this->db()->prepare("
-                SELECT
-                    id,
-                    nama,
-                    tanggaljam_datang
-                FROM wedding_scan_d
-                WHERE id = ?
-                  AND id_wedding_scan_h = ?
-                LIMIT 1
-            ");
+        $checkedIn = $result[0] ?? null;
 
-            $check->execute([
-                $guestId,
-                $weddingId
-            ]);
-
-            $latest = $check->fetch(PDO::FETCH_ASSOC);
-
-            if ($latest && !empty($latest['tanggaljam_datang'])) {
-                $this->response(
-                    1,
-                    'Tamu sudah melakukan check-in.',
-                    [
-                        'id' => (int) $latest['id'],
-                        'nama' => $latest['nama'],
-                        'tanggaljam_datang' => $latest['tanggaljam_datang'],
-                        'already_checkin' => true
-                    ]
-                );
-            }
-
+        if (!$checkedIn || empty($checkedIn['tanggaljam_datang'])) {
             $this->response(
                 0,
                 'Check-in gagal.',
@@ -562,25 +531,6 @@ class WeddingAPI
                 409
             );
         }
-
-        // Ambil waktu check-in aktual dari database.
-        $result = $this->db()->prepare("
-            SELECT
-                id,
-                nama,
-                tanggaljam_datang
-            FROM wedding_scan_d
-            WHERE id = ?
-              AND id_wedding_scan_h = ?
-            LIMIT 1
-        ");
-
-        $result->execute([
-            $guestId,
-            $weddingId
-        ]);
-
-        $checkedIn = $result->fetch(PDO::FETCH_ASSOC);
 
         $this->response(
             1,
@@ -604,25 +554,84 @@ $api = new WeddingAPI();
 
 $method = $_GET['method'] ?? '';
 
+$requestMethod = $_SERVER['REQUEST_METHOD'];
+
 switch ($method) {
 
     case 'login':
+
+        if ($requestMethod !== 'POST') {
+            http_response_code(405);
+
+            echo json_encode([
+                'status' => 0,
+                'message' => 'Method harus POST.',
+                'data' => null
+            ]);
+
+            exit;
+        }
+
         $api->login();
         break;
 
+
     case 'get_wedding':
+
+        if ($requestMethod !== 'GET') {
+            http_response_code(405);
+
+            echo json_encode([
+                'status' => 0,
+                'message' => 'Method harus GET.',
+                'data' => null
+            ]);
+
+            exit;
+        }
+
         $api->get_wedding();
         break;
 
+
     case 'get_guests':
+
+        if ($requestMethod !== 'GET') {
+            http_response_code(405);
+
+            echo json_encode([
+                'status' => 0,
+                'message' => 'Method harus GET.',
+                'data' => null
+            ]);
+
+            exit;
+        }
+
         $api->get_guests();
         break;
 
+
     case 'checkin':
+
+        if ($requestMethod !== 'POST') {
+            http_response_code(405);
+
+            echo json_encode([
+                'status' => 0,
+                'message' => 'Method harus POST.',
+                'data' => null
+            ]);
+
+            exit;
+        }
+
         $api->checkin();
         break;
 
+
     default:
+
         http_response_code(404);
 
         echo json_encode([
