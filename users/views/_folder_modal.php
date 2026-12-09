@@ -1,6 +1,6 @@
 <!-- Modal -->
 <div id="folder_modal" class="modal" role="dialog">
-  <div class="modal-dialog modal-xl">
+  <div class="modal-dialog modal-lg">
 
     <!-- Modal content-->
     <div class="modal-content">
