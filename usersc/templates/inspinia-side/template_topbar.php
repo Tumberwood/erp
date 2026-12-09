@@ -61,11 +61,11 @@ Make menu tree
 <div class="row border-bottom">
     <nav class="navbar navbar-static-top" role="navigation">
         <div class="navbar-header">
-            <a class="navbar-minimalize minimalize-styl-2 btn btn-primary open_sidebar" href="#"><i class="fa fa-bars open_sidebar"></i> </a>
+            <a class="navbar-minimalize minimalize-styl-2 btn btn-primary open_sidebar" href="#"><i class="fa fa-bars open_sidebar" style="color: #fff;"></i> </a>
         </div>
         <ul class="nav navbar-top-links navbar-right">
             <li>
-                <span class="m-r-sm text-muted welcome-message">Welcome <b><?=echouser($user->data()->id)?></b></span>
+                <span class="m-r-sm text-muted welcome-message"><b><?=echouser($user->data()->id)?></b></span>
             </li>
             <li id="notification_parent" style="display: none">
                 <a href="#" id="notificationsTrigger" data-toggle="modal" data-target="#notificationsModal"  >
