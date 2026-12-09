@@ -5,22 +5,12 @@
 // CORS CONFIGURATION
 // =====================================================
 
-$allowedOrigins = [
-    'http://localhost:63476',
-    'http://localhost:3000',
-    'http://127.0.0.1:63476'
-];
-
-$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-
-if (in_array($origin, $allowedOrigins, true)) {
-    header("Access-Control-Allow-Origin: {$origin}");
-}
-
+// Izinkan request dari semua origin (Flutter Web / browser).
+// Tidak menggunakan cookie credentials; autentikasi memakai Bearer token.
+header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 header('Access-Control-Max-Age: 86400');
-header('Vary: Origin');
 
 // Browser mengirim OPTIONS sebelum request POST tertentu.
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -531,6 +521,109 @@ class WeddingAPI
             ]
         );
     }
+
+    // =====================================================
+    // ADD GUEST
+    // POST ?method=add_guest
+    // BODY: {"nama":"Nama Tamu","keterangan":"Opsional"}
+    // =====================================================
+
+    public function add_guest()
+    {
+        $weddingId = $this->authenticate();
+        $input = $this->input();
+
+        $nama = trim($input['nama'] ?? '');
+        $keterangan = trim($input['keterangan'] ?? '');
+
+        if ($nama === '') {
+            $this->response(
+                0,
+                'Nama tamu wajib diisi.',
+                null,
+                400
+            );
+        }
+
+        $namaSQL = $this->sqlString($nama);
+        $keteranganSQL = $this->sqlString($keterangan);
+
+        // ID tamu dibuat otomatis oleh AUTO_INCREMENT.
+        $this->query("
+            INSERT INTO wedding_scan_d (
+                id_wedding_scan_h,
+                nama,
+                keterangan,
+                tanggaljam_datang
+            ) VALUES (
+                {$weddingId},
+                {$namaSQL},
+                {$keteranganSQL},
+                NULL
+            )
+        ");
+
+        $inserted = $this->rows("
+            SELECT
+                id,
+                id_wedding_scan_h,
+                nama,
+                keterangan,
+                tanggaljam_datang,
+                CASE
+                    WHEN tanggaljam_datang IS NULL THEN 0
+                    ELSE 1
+                END AS is_checkin
+            FROM wedding_scan_d
+            WHERE id = LAST_INSERT_ID()
+              AND id_wedding_scan_h = {$weddingId}
+            LIMIT 1
+        ");
+
+        // Fallback jika nama kolom ID pada tabel berbeda dari asumsi.
+        if (empty($inserted)) {
+            $inserted = $this->rows("
+                SELECT
+                    id,
+                    id_wedding_scan_h,
+                    nama,
+                    keterangan,
+                    tanggaljam_datang,
+                    CASE
+                        WHEN tanggaljam_datang IS NULL THEN 0
+                        ELSE 1
+                    END AS is_checkin
+                FROM wedding_scan_d
+                WHERE id_wedding_scan_h = {$weddingId}
+                  AND nama = {$namaSQL}
+                  AND keterangan = {$keteranganSQL}
+                  AND tanggaljam_datang IS NULL
+                ORDER BY id DESC
+                LIMIT 1
+            ");
+        }
+
+        $guest = $inserted[0] ?? null;
+
+        if (!$guest) {
+            $this->response(
+                0,
+                'Tamu tersimpan, tetapi data hasil insert gagal dibaca.',
+                null,
+                500
+            );
+        }
+
+        $guest['id'] = (int) $guest['id'];
+        $guest['id_wedding_scan_h'] = (int) $guest['id_wedding_scan_h'];
+        $guest['is_checkin'] = (int) $guest['is_checkin'];
+
+        $this->response(
+            1,
+            'Tamu berhasil ditambahkan.',
+            $guest
+        );
+    }
 }
 
 
@@ -615,6 +708,24 @@ switch ($method) {
         }
 
         $api->checkin();
+        break;
+
+
+    case 'add_guest':
+
+        if ($requestMethod !== 'POST') {
+            http_response_code(405);
+
+            echo json_encode([
+                'status' => 0,
+                'message' => 'Method harus POST.',
+                'data' => null
+            ]);
+
+            exit;
+        }
+
+        $api->add_guest();
         break;
 
 
