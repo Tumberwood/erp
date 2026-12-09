@@ -92,7 +92,6 @@ class Employee
 						a.nama,
 						a.keterangan
 					FROM hodxxmh a
-					WHERE a.is_active = 1
 					'
 					);
 		$result = $qs_emp->fetchAll();
@@ -125,7 +124,6 @@ class Employee
 						a.nama,
 						a.keterangan
 					FROM hosxxmh a
-					WHERE a.is_active = 1
 					'
 					);
 		$result = $qs_emp->fetchAll();
