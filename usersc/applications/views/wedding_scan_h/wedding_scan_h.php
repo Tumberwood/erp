@@ -427,26 +427,6 @@
 		edtwedding_scan_d.on( 'preSubmit', function (e, data, action) {
 			if(action != 'remove'){
 
-				kode = edtwedding_scan_d.field('wedding_scan_d.kode').val();
-
-				validasiRequired(
-					edtwedding_scan_d,
-					'wedding_scan_d',
-					{
-						'kode': kode
-					}
-				);
-
-				validasiUnique(
-					action,
-					edtwedding_scan_d,
-					'wedding_scan_d',
-					'kode',
-					'kode',
-					'"'+kode+'"',
-					id_wedding_scan_d
-				);
-
 			}
 			
 			if ( edtwedding_scan_d.inError() ) {
