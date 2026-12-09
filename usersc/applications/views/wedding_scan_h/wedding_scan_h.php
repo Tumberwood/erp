@@ -589,11 +589,13 @@
 					name: "wedding_scan_d.nama"
 				}, 	 	
 				{
-					label: getTranslation('No Whatsapp') + " <sup class='text-danger'>*<sup>",
+					// label: getTranslation('No Whatsapp') + " <sup class='text-danger'>*<sup>",
+					label: getTranslation('No Whatsapp'),
 					name: "wedding_scan_d.no_wa"
 				}, 	 	
 				{
-					label: getTranslation('Email') + " <sup class='text-danger'>*<sup>",
+					// label: getTranslation('Email') + " <sup class='text-danger'>*<sup>",
+					label: getTranslation('Email'),
 					name: "wedding_scan_d.email"
 				}, 	 	
 				{
@@ -633,8 +635,8 @@
 					'wedding_scan_d',
 					{
 						'nama': nama,
-						'no_wa': no_wa,
-						'email': email,
+						// 'no_wa': no_wa,
+						// 'email': email,
 						'keterangan': keterangan,
 					}
 				);
