@@ -80,8 +80,8 @@
 									<tr>
 										<th>ID</th>
 										<th>id_wedding_scan_h</th>
-										<th data-i18n="code"></th>
 										<th data-i18n="name"></th>
+										<th data-i18n="Tanggal Jam Datang"></th>
 									</tr>
 								</thead>
 							</table>
@@ -491,8 +491,8 @@
 			columns: [
 				{ data: "wedding_scan_d.id",visible:false },
 				{ data: "wedding_scan_d.id_wedding_scan_h",visible:false },
-				{ data: "wedding_scan_d.kode" },
 				{ data: "wedding_scan_d.nama" },
+				{ data: "wedding_scan_d.tanggaljam_datang" },
 			],
 			buttons: [
 				// BEGIN breaking generate button

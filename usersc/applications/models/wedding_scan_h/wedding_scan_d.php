@@ -37,7 +37,16 @@
 				Field::inst( 'wedding_scan_d.approval_state' ),
 				Field::inst( 'wedding_scan_d.start_at' ),
 				Field::inst( 'wedding_scan_d.finish_at' ),
-				Field::inst( 'wedding_scan_d.is_defaultprogram' )
+				Field::inst( 'wedding_scan_d.is_defaultprogram' ),
+				Field::inst( 'wedding_scan_d.tanggaljam_datang' )
+					->getFormatter( 'Format::datetime', array(
+						'from' => 'Y-m-d H:i:s',
+						'to' =>   'd M Y H:i'
+					) )
+					->setFormatter( 'Format::datetime', array(
+						'from' => 'd M Y H:i',
+						'to' =>   'Y-m-d H:i:s'
+					) ),
 			)
 			->where('wedding_scan_d.id_wedding_scan_h',$_POST['id_wedding_scan_h']);
 		
