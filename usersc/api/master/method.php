@@ -76,8 +76,6 @@
 			}
 		}
 		
-		// Validate the token before accessing any API endpoints
-		validateToken();
 
 class Employee 
 {
