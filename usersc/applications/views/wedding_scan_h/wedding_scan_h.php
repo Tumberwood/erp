@@ -53,7 +53,6 @@
                         <thead>
                             <tr>
 								<th>ID</th>
-								<th data-i18n="Acara"></th>
                                 <th data-i18n="Mempelai Pria"></th>
                                 <th data-i18n="Mempelai Wanita"></th>
 								<th data-i18n="Tempat"></th>
@@ -185,18 +184,43 @@
 					def: 0
 				},
 				{
-					label: getTranslation('code') + " <sup class='text-danger'>*<sup>",
-					name: "wedding_scan_h.kode"
-				}, 	
-				{
-					label: getTranslation('name') + " <sup class='text-danger'>*<sup>",
+					label: getTranslation('Mempelai Pria') + " <sup class='text-danger'>*<sup>",
 					name: "wedding_scan_h.nama"
 				}, 	
 				{
-					label: getTranslation('notes'),
-					name: "wedding_scan_h.keterangan",
-					type: "textarea"
-				}
+					label: getTranslation('Mempelai Wanita') + " <sup class='text-danger'>*<sup>",
+					name: "wedding_scan_h.nama"
+				}, 	
+				{
+					label: getTranslation('Tempat') + " <sup class='text-danger'>*<sup>",
+					name: "wedding_scan_h.tempat"
+				}, 	
+				{
+					label: "Tanggal<sup class='text-danger'>*<sup>",
+					name: "wedding_scan_h.tanggal",
+					type: "datetime",
+					def: function () { 
+						return new Date(); 
+					},
+					opts:{
+						minDate: new Date('1900-01-01'),
+						firstDay: 0
+					},
+					format: 'DD MMM YYYY'
+				},
+				{
+					label: "Jam<sup class='text-danger'>*<sup>",
+					name: "wedding_scan_h.jam",
+					type: "datetime",
+					def: function () { 
+						return new Date(); 
+					},
+					opts:{
+						minDate: new Date('1900-01-01'),
+						firstDay: 0
+					},
+					format: 'HH:mm'
+				},
 			]
 		} );
 		
@@ -217,36 +241,22 @@
 		edtwedding_scan_h.on( 'preSubmit', function (e, data, action) {
 			if(action != 'remove'){
 
-				kode = edtwedding_scan_h.field('wedding_scan_h.kode').val();
-				nama = edtwedding_scan_h.field('wedding_scan_h.nama').val();
+				nama_pria = edtwedding_scan_h.field('wedding_scan_h.nama_pria').val();
+				nama_wanita = edtwedding_scan_h.field('wedding_scan_h.nama_wanita').val();
+				tempat = edtwedding_scan_h.field('wedding_scan_h.tempat').val();
+				tanggal = edtwedding_scan_h.field('wedding_scan_h.tanggal').val();
+				jam = edtwedding_scan_h.field('wedding_scan_h.jam').val();
 
 				validasiRequired(
 					edtwedding_scan_h,
 					'wedding_scan_h',
 					{
-						'kode': kode,
-						'nama': nama
+						'nama_pria': nama_pria,
+						'nama_wanita': nama_wanita,
+						'tempat': tempat,
+						'tanggal': tanggal,
+						'jam': jam,
 					}
-				);
-
-				validasiUnique(
-					action,
-					edtwedding_scan_h,
-					'wedding_scan_h',
-					'kode',
-					'kode',
-					'"'+kode+'"',
-					id_wedding_scan_h
-				);
-
-				validasiUnique(
-					action,
-					edtwedding_scan_h,
-					'wedding_scan_h',
-					'nama',
-					'nama',
-					'"'+nama+'"',
-					id_wedding_scan_h
 				);
 			}
 			
@@ -301,7 +311,6 @@
 			],
 			columns: [
 				{ data: "wedding_scan_h.id",visible:false },
-				{ data: "wedding_scan_h.acara" },
 				{ data: "wedding_scan_h.nama_pria" },
 				{ data: "wedding_scan_h.nama_wanita" },
 				{ data: "wedding_scan_h.tempat" },
