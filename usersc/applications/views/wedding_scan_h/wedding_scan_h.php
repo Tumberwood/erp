@@ -301,9 +301,12 @@
 			],
 			columns: [
 				{ data: "wedding_scan_h.id",visible:false },
-				{ data: "wedding_scan_h.kode" },
-				{ data: "wedding_scan_h.nama" },
-				{ data: "wedding_scan_h.transaction_state" }
+				{ data: "wedding_scan_h.acara" },
+				{ data: "wedding_scan_h.nama_pria" },
+				{ data: "wedding_scan_h.nama_wanita" },
+				{ data: "wedding_scan_h.tempat" },
+				{ data: "wedding_scan_h.tanggal" },
+				{ data: "wedding_scan_h.jam" },
 			],
 			buttons: [
 
