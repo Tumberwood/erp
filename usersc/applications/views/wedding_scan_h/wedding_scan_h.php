@@ -185,11 +185,11 @@
 				},
 				{
 					label: getTranslation('Mempelai Pria') + " <sup class='text-danger'>*<sup>",
-					name: "wedding_scan_h.nama"
+					name: "wedding_scan_h.nama_pria"
 				}, 	
 				{
 					label: getTranslation('Mempelai Wanita') + " <sup class='text-danger'>*<sup>",
-					name: "wedding_scan_h.nama"
+					name: "wedding_scan_h.nama_wanita"
 				}, 	
 				{
 					label: getTranslation('Tempat') + " <sup class='text-danger'>*<sup>",
