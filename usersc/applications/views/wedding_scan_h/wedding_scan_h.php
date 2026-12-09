@@ -69,8 +69,7 @@
 	<div class="col-lg-8 col-md-8 col-sm-12 col-xs-12 p-w-xs">
 		<div class="tabs-container">
 			<ul class="nav nav-tabs" role="tablist">
-				<li><a class="nav-link active" data-toggle="tab" href="#tabwedding_scan_d_1"> Tab 1</a></li>
-				<li><a class="nav-link" data-toggle="tab" href="#tabwedding_scan_d_2"> Tab 2</a></li>
+				<li><a class="nav-link active" data-toggle="tab" href="#tabwedding_scan_d_1"> Peserta</a></li>
 			</ul>
 			<div class="tab-content">
 				<div role="tabpanel" id="tabwedding_scan_d_1" class="tab-pane active">
@@ -88,23 +87,6 @@
 							</table>
 						</div> <!-- end of table -->
 
-					</div>
-				</div>
-				<div role="tabpanel" id="tabwedding_scan_d_2" class="tab-pane">
-					<div class="panel-body">
-						<div class="table-responsive">
-							<table id="tblwedding_scan_d_2" class="table table-striped table-bordered table-hover nowrap" width="100%">
-								<thead>
-									<tr>
-										<th>ID</th>
-										<th>id_wedding_scan_h</th>
-										<th>Kode</th>
-										<th>Nama</th>
-										<th>Keterangan</th>
-									</tr>
-								</thead>
-							</table>
-						</div>
 					</div>
 				</div>
 			</div>
@@ -511,7 +493,6 @@
 				{ data: "wedding_scan_d.id_wedding_scan_h",visible:false },
 				{ data: "wedding_scan_d.kode" },
 				{ data: "wedding_scan_d.nama" },
-				{ data: "wedding_scan_d.keterangan" }
 			],
 			buttons: [
 				// BEGIN breaking generate button
