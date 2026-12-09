@@ -71,12 +71,12 @@
 				) ),
 		);
 	
-	if($_POST['start_date'] != ''){
-		$editor->where( 'wedding_scan_h.tanggal',$_POST['start_date'], '>=' );
-	}
-	if($_POST['end_date'] != ''){
-		$editor->where( 'wedding_scan_h.tanggal', $_POST['end_date'], '<=' );
-	}
+	// if($_POST['start_date'] != ''){
+	// 	$editor->where( 'wedding_scan_h.tanggal',$_POST['start_date'], '>=' );
+	// }
+	// if($_POST['end_date'] != ''){
+	// 	$editor->where( 'wedding_scan_h.tanggal', $_POST['end_date'], '<=' );
+	// }
 	
 	// do not erase
 	// function show / hide inactive document
