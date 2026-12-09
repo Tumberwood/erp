@@ -80,7 +80,7 @@
 									<tr>
 										<th>ID</th>
 										<th>id_wedding_scan_h</th>
-										<th data-i18n="name"></th>
+										<th data-i18n="Nama Tamu"></th>
 										<th data-i18n="Tanggal Jam Datang"></th>
 									</tr>
 								</thead>
@@ -402,18 +402,9 @@
 					type: "hidden"
 				},	
 				{
-					label: getTranslation('code') + " <sup class='text-danger'>*<sup>",
-					name: "wedding_scan_d.kode"
-				}, 	
-				{
-					label: getTranslation('name') + " <sup class='text-danger'>*<sup>",
+					label: getTranslation('Nama Tamu') + " <sup class='text-danger'>*<sup>",
 					name: "wedding_scan_d.nama"
 				}, 	
-				{
-					label: getTranslation('notes'),
-					name: "wedding_scan_d.keterangan",
-					type: "textarea"
-				}
 			]
 		} );
 			
