@@ -53,11 +53,12 @@
                         <thead>
                             <tr>
 								<th>ID</th>
+								<th data-i18n="Tanggal"></th>
+								<th data-i18n="Acara"></th>
+								<th data-i18n="Jam"></th>
+								<th data-i18n="Tempat"></th>
                                 <th data-i18n="Mempelai Pria"></th>
                                 <th data-i18n="Mempelai Wanita"></th>
-								<th data-i18n="Tempat"></th>
-								<th data-i18n="Tanggal"></th>
-								<th data-i18n="Jam"></th>
                             </tr>
                         </thead>
                     </table>
@@ -349,6 +350,10 @@
 					def: 0
 				},
 				{
+					label: getTranslation('Acara') + " <sup class='text-danger'>*<sup>",
+					name: "wedding_scan_h.acara"
+				}, 	
+				{
 					label: getTranslation('Mempelai Pria') + " <sup class='text-danger'>*<sup>",
 					name: "wedding_scan_h.nama_pria"
 				}, 	
@@ -406,6 +411,7 @@
 		edtwedding_scan_h.on( 'preSubmit', function (e, data, action) {
 			if(action != 'remove'){
 
+				acara = edtwedding_scan_h.field('wedding_scan_h.acara').val();
 				nama_pria = edtwedding_scan_h.field('wedding_scan_h.nama_pria').val();
 				nama_wanita = edtwedding_scan_h.field('wedding_scan_h.nama_wanita').val();
 				tempat = edtwedding_scan_h.field('wedding_scan_h.tempat').val();
@@ -416,6 +422,7 @@
 					edtwedding_scan_h,
 					'wedding_scan_h',
 					{
+						'acara': acara,
 						'nama_pria': nama_pria,
 						'nama_wanita': nama_wanita,
 						'tempat': tempat,
@@ -459,7 +466,7 @@
 					d.end_date = end_date;
 				}
 			},
-			order: [[ 1, "desc" ]],
+			order: [[ 0, "desc" ]],
 			columnDefs:[
 				{
 					searchPanes:{
@@ -476,11 +483,12 @@
 			],
 			columns: [
 				{ data: "wedding_scan_h.id",visible:false },
-				{ data: "wedding_scan_h.nama_pria" },
-				{ data: "wedding_scan_h.nama_wanita" },
-				{ data: "wedding_scan_h.tempat" },
+				{ data: "wedding_scan_h.acara" },
 				{ data: "wedding_scan_h.tanggal" },
 				{ data: "wedding_scan_h.jam" },
+				{ data: "wedding_scan_h.tempat" },
+				{ data: "wedding_scan_h.nama_pria" },
+				{ data: "wedding_scan_h.nama_wanita" },
 			],
 			buttons: [
 
