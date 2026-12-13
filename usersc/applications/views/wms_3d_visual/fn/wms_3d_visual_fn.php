@@ -129,7 +129,7 @@
         }, 1, 2);
 
         var cartonTexture = makeCanvasTexture(function(ctx, width, height) {
-            ctx.fillStyle = '#e9dfca';
+            ctx.fillStyle = '#c99d67';
             ctx.fillRect(0, 0, width, height);
             for (var i = 0; i < 4200; i++) {
                 var alpha = (0.025 + Math.random() * 0.07).toFixed(2);
@@ -147,6 +147,22 @@
             ctx.fillRect(width * 0.46, 0, width * 0.08, height);
             ctx.fillStyle = 'rgba(255,255,255,0.24)';
             ctx.fillRect(width * 0.46, 0, 3, height);
+        }, 1, 1);
+
+        var palletTexture = makeCanvasTexture(function(ctx, width, height) {
+            ctx.fillStyle = '#b47a3c';
+            ctx.fillRect(0, 0, width, height);
+            for (var y = 0; y < height; y += 24) {
+                var shade = Math.floor(105 + Math.random() * 45);
+                ctx.strokeStyle = 'rgba(' + shade + ',68,30,0.24)';
+                ctx.lineWidth = 2 + Math.random() * 3;
+                ctx.beginPath();
+                ctx.moveTo(0, y + Math.random() * 8);
+                ctx.bezierCurveTo(width * 0.3, y - 4, width * 0.65, y + 6, width, y + Math.random() * 5);
+                ctx.stroke();
+            }
+            ctx.fillStyle = 'rgba(240,194,120,0.22)';
+            ctx.fillRect(0, 8, width, 5);
         }, 1, 1);
 
         var concreteTexture = makeCanvasTexture(function(ctx, width, height) {
@@ -178,6 +194,10 @@
         var metalMaterial = new THREE.MeshStandardMaterial({ map: steelTexture, color: 0x56718d, metalness: 0.48, roughness: 0.48 });
         var beamMaterial = new THREE.MeshStandardMaterial({ map: steelTexture, color: 0xffa13b, metalness: 0.3, roughness: 0.52 });
         var shelfMaterial = new THREE.MeshStandardMaterial({ map: steelTexture, color: 0xe1e4e6, metalness: 0.42, roughness: 0.52 });
+        var palletWoodMaterial = new THREE.MeshStandardMaterial({ map: palletTexture, color: 0xc28a4a, roughness: 0.88, metalness: 0 });
+        var palletShadowMaterial = new THREE.MeshStandardMaterial({ map: palletTexture, color: 0x94602f, roughness: 0.92, metalness: 0 });
+        var packingTapeMaterial = new THREE.MeshStandardMaterial({ color: 0xc99043, roughness: 0.72, metalness: 0 });
+        var cartonLabelMaterial = new THREE.MeshStandardMaterial({ color: 0xf2e8d6, roughness: 0.9, metalness: 0 });
         var rackGroups = [];
         var rackDataReady = false;
 
@@ -267,6 +287,43 @@
             boxGeo.translate(-boxWidth / 2, -boxHeight / 2, -boxDepth / 2);
             boxGeo.computeVertexNormals();
 
+            var palletWidth = 4.25, palletDepth = 3.25, palletHeight = 0.3;
+            var palletBoardGeo = new THREE.BoxGeometry(palletWidth, 0.12, 0.58);
+            var palletRunnerGeo = new THREE.BoxGeometry(0.28, 0.18, palletDepth);
+            var palletBlockGeo = new THREE.BoxGeometry(0.42, 0.1, 0.42);
+            var tapeFrontGeo = new THREE.BoxGeometry(0.24, boxHeight + 0.02, 0.018);
+            var tapeTopGeo = new THREE.BoxGeometry(0.24, 0.018, boxDepth + 0.02);
+            var cartonLabelGeo = new THREE.BoxGeometry(0.9, 0.52, 0.025);
+
+            function addPallet(xPos, yBottom, zPos) {
+                var pallet = new THREE.Group();
+                // Tiga runner, spacer block, dan papan atas membentuk celah forklift seperti pallet kayu asli.
+                [-palletWidth * 0.34, 0, palletWidth * 0.34].forEach(function(xOffset) {
+                    var runner = new THREE.Mesh(palletRunnerGeo, palletShadowMaterial);
+                    runner.position.set(xOffset, 0.09, 0);
+                    runner.castShadow = true;
+                    runner.receiveShadow = true;
+                    pallet.add(runner);
+
+                    [-palletDepth * 0.32, palletDepth * 0.32].forEach(function(zOffset) {
+                        var block = new THREE.Mesh(palletBlockGeo, palletWoodMaterial);
+                        block.position.set(xOffset, 0.22, zOffset);
+                        block.castShadow = true;
+                        block.receiveShadow = true;
+                        pallet.add(block);
+                    });
+                });
+                for (var board = 0; board < 5; board++) {
+                    var plank = new THREE.Mesh(palletBoardGeo, palletWoodMaterial);
+                    plank.position.set(0, 0.3 - 0.06, -palletDepth / 2 + 0.34 + board * 0.64);
+                    plank.castShadow = true;
+                    plank.receiveShadow = true;
+                    pallet.add(plank);
+                }
+                pallet.position.set(xPos, yBottom, zPos);
+                rackGroup.add(pallet);
+            }
+
             function getHeatmapColor(ratio) {
                 ratio = Math.min(Math.max(ratio, 0), 1);
 
@@ -299,11 +356,17 @@
 
                     var bayIndex = (bay || 1) - 1;
                     var xPos = bayIndex * bayWidth + bayWidth / 2;
-                    var yPos = ((level || 1) - 1) * frameHeightStep + 1.25;
+                    var levelBase = ((level || 1) - 1) * frameHeightStep;
+                    var palletBottom = levelBase + shelfThickness;
+                    var yPos = palletBottom + palletHeight + boxHeight / 2;
+                    var boxZ = z + zOffset;
+
+                    addPallet(xPos, palletBottom, boxZ);
 
                     // Hitung ratio is_fill / max_input
                     var ratio = Number(max_input) > 0 ? Number(is_fill) / Number(max_input) : 0;
-                    var boxColor = getHeatmapColor(ratio);
+                    // Warna kapasitas tetap memberi petunjuk, tetapi dibaurkan dengan warna karton.
+                    var boxColor = getHeatmapColor(ratio).lerp(new THREE.Color(0xc99d67), 0.62);
                     var boxMaterial = new THREE.MeshStandardMaterial({
                         map: cartonTexture,
                         color: boxColor,
@@ -318,6 +381,22 @@
                     boxMesh.userData.label = nama + "\nTotal Entry: " + (is_fill ? is_fill : 'Terisi') + '\n\n' + str;
                     interactiveBoxes.push(boxMesh);
                     rackGroup.add(boxMesh);
+
+                    // Pita packing menyambung dari sisi depan ke atas dan belakang box.
+                    [-1, 1].forEach(function(face) {
+                        var tape = new THREE.Mesh(tapeFrontGeo, packingTapeMaterial);
+                        tape.position.set(xPos - 0.35, yPos, boxZ + face * (boxDepth / 2 + 0.012));
+                        tape.castShadow = true;
+                        rackGroup.add(tape);
+                    });
+                    var topTape = new THREE.Mesh(tapeTopGeo, packingTapeMaterial);
+                    topTape.position.set(xPos - 0.35, yPos + boxHeight / 2 + 0.012, boxZ);
+                    rackGroup.add(topTape);
+
+                    var label = new THREE.Mesh(cartonLabelGeo, cartonLabelMaterial);
+                    label.position.set(xPos + 0.72, yPos + 0.12, boxZ + boxDepth / 2 + 0.014);
+                    label.castShadow = false;
+                    rackGroup.add(label);
                 });
             };
 
