@@ -9,6 +9,8 @@
             window.wms3dState.container.removeEventListener('mousemove', window.wms3dState.mouseMoveHandler);
             window.wms3dState.container.removeEventListener('dblclick', window.wms3dState.doubleClickHandler);
             window.wms3dState.container.removeEventListener('mouseleave', window.wms3dState.mouseLeaveHandler);
+            window.wms3dState.renderer.domElement.removeEventListener('wheel', window.wms3dState.wheelZoomHandler, true);
+            if (window.wms3dState.cameraTween) window.wms3dState.cameraTween.kill();
             window.wms3dState.controls.dispose();
             if (window.wms3dState.resizeObserver) window.wms3dState.resizeObserver.disconnect();
             if (window.wms3dState.request) window.wms3dState.request.abort();
@@ -70,13 +72,15 @@
             mouseMoveHandler: null,
             doubleClickHandler: null,
             mouseLeaveHandler: null,
+            wheelZoomHandler: null,
+            cameraTween: null,
             resizeObserver: null,
             request: null
         };
         var renderState = window.wms3dState;
 
         // Warehouse lighting with soft, real-time shadows.
-        var directionalLight = new THREE.DirectionalLight(0xfff3df, 2.4);
+        var directionalLight = new THREE.DirectionalLight(0xfff3df, 3.2);
         directionalLight.position.set(40, 70, 35);
         directionalLight.castShadow = true;
         directionalLight.shadow.mapSize.set(2048, 2048);
@@ -90,7 +94,7 @@
         directionalLight.shadow.camera.far = 300;
         scene.add(directionalLight);
 
-        scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x77716a, 1.35));
+        scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x77716a, 0.9));
 
         // tooltip_3d & Raycaster
         var raycaster = new THREE.Raycaster();
@@ -243,7 +247,25 @@
             }
 
             // ------------------ BOX HEATMAP ---------------------//
-            var boxGeo = new THREE.BoxGeometry(4.5, 2.5, 3.5);
+            // Kardus dengan sudut bevel kecil agar pantulan cahaya dan bayangannya terbaca 3D.
+            var boxWidth = 4.5, boxHeight = 2.5, boxDepth = 3.5, edge = 0.055;
+            var boxShape = new THREE.Shape();
+            boxShape.moveTo(edge, edge);
+            boxShape.lineTo(boxWidth - edge, edge);
+            boxShape.lineTo(boxWidth - edge, boxHeight - edge);
+            boxShape.lineTo(edge, boxHeight - edge);
+            boxShape.closePath();
+            var boxGeo = new THREE.ExtrudeGeometry(boxShape, {
+                depth: boxDepth - edge * 2,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: edge,
+                bevelThickness: edge,
+                curveSegments: 2
+            });
+            boxGeo.translate(-boxWidth / 2, -boxHeight / 2, -boxDepth / 2);
+            boxGeo.computeVertexNormals();
 
             function getHeatmapColor(ratio) {
                 ratio = Math.min(Math.max(ratio, 0), 1);
@@ -285,7 +307,7 @@
                     var boxMaterial = new THREE.MeshStandardMaterial({
                         map: cartonTexture,
                         color: boxColor,
-                        roughness: 0.88,
+                        roughness: 0.78,
                         metalness: 0
                     });
 
@@ -508,40 +530,58 @@
 
                 if (intersects.length > 0) {
                     const point = intersects[0].point;
+                    if (renderState.cameraTween) renderState.cameraTween.kill();
+                    var startPosition = camera.position.clone();
+                    var startTarget = controls.target.clone();
+                    var cameraOffset = new THREE.Vector3().subVectors(camera.position, controls.target);
+                    var distance = Math.max(cameraOffset.length() * 0.38, controls.minDistance * 1.5);
+                    cameraOffset.normalize().multiplyScalar(distance);
+                    var endPosition = point.clone().add(cameraOffset);
+                    var tweenProgress = { value: 0 };
 
-                    // Lerp kamera dan target ke point
-                    const camDir = new THREE.Vector3().subVectors(camera.position, controls.target);
-                    const newCamPos = new THREE.Vector3().addVectors(point, camDir.multiplyScalar(0.4));
-
-                    gsap.to(camera.position, {
-                        duration: 1,
-                        x: newCamPos.x,
-                        y: newCamPos.y,
-                        z: newCamPos.z,
-                        onUpdate: () => {
-                            camera.lookAt(point);
+                    // Gerakkan posisi kamera dan target bersama supaya kontrol orbit tidak menarik balik kamera.
+                    renderState.cameraTween = gsap.to(tweenProgress, {
+                        value: 1,
+                        duration: 0.85,
+                        ease: 'power2.inOut',
+                        onUpdate: function() {
+                            camera.position.lerpVectors(startPosition, endPosition, tweenProgress.value);
+                            controls.target.lerpVectors(startTarget, point, tweenProgress.value);
                             controls.update();
-                        }
-                    });
-
-                    gsap.to(controls.target, {
-                        duration: 1,
-                        x: point.x,
-                        y: point.y,
-                        z: point.z
+                        },
+                        onComplete: function() { renderState.cameraTween = null; }
                     });
                 }
             };
             var mouseLeaveHandler = function() { tooltip_3d.style.display = 'none'; };
+            var wheelZoomHandler = function(event) {
+                var rect = renderer.domElement.getBoundingClientRect();
+                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+                raycaster.setFromCamera(mouse, camera);
+
+                // Geser titik orbit sedikit ke arah posisi kursor sebelum OrbitControls mengubah jarak kamera.
+                var viewNormal = new THREE.Vector3();
+                camera.getWorldDirection(viewNormal);
+                var zoomPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(viewNormal, controls.target);
+                var cursorPoint = new THREE.Vector3();
+                if (!raycaster.ray.intersectPlane(zoomPlane, cursorPoint)) return;
+
+                var zoomScale = Math.pow(0.95, Math.abs(event.deltaY) / 100);
+                if (event.deltaY > 0) zoomScale = 1 / zoomScale;
+                controls.target.add(cursorPoint.sub(controls.target).multiplyScalar(1 - zoomScale));
+            };
 
             window.addEventListener('resize', resizeHandler);
             container.addEventListener('mousemove', mouseMoveHandler);
             container.addEventListener('dblclick', doubleClickHandler);
             container.addEventListener('mouseleave', mouseLeaveHandler);
+            renderer.domElement.addEventListener('wheel', wheelZoomHandler, { capture: true, passive: true });
             window.wms3dState.resizeHandler = resizeHandler;
             window.wms3dState.mouseMoveHandler = mouseMoveHandler;
             window.wms3dState.doubleClickHandler = doubleClickHandler;
             window.wms3dState.mouseLeaveHandler = mouseLeaveHandler;
+            window.wms3dState.wheelZoomHandler = wheelZoomHandler;
             if (window.ResizeObserver) {
                 window.wms3dState.resizeObserver = new ResizeObserver(resizeHandler);
                 window.wms3dState.resizeObserver.observe(container);
@@ -550,7 +590,8 @@
         }
 
         function animate() {
-            window.wms3dState.animationFrame = requestAnimationFrame(animate);
+            if (window.wms3dState !== renderState) return;
+            renderState.animationFrame = requestAnimationFrame(animate);
             controls.update();
             renderer.render(scene, camera);
         }
