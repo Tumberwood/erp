@@ -156,7 +156,7 @@ body.user-dark-mode .dataTables_wrapper textarea {
   border-color: #45546a !important;
 }
 body.user-dark-mode table.dataTable thead,
-body.user-dark-mode table.dataTable thead th,
+body.user-dark-mode table.dataTable thead th:not(.bg-success):not(.bg-warning):not(.bg-primary),
 body.user-dark-mode table.dataTable thead td {
   color: #e5eaf2 !important;
   background: #263345 !important;
