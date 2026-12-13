@@ -161,6 +161,22 @@ body.user-dark-mode table.dataTable thead td {
   color: #e5eaf2 !important;
   background: #263345 !important;
 }
+/* Header grup inventory (termasuk header clone dari DataTables scrollX). */
+#tbliivxxrd thead tr:first-child > th:nth-child(6),
+.dataTables_scrollHead table thead tr:first-child > th:nth-child(6) {
+  color: #fff !important;
+  background-color: #1c84c6 !important;
+}
+#tbliivxxrd thead tr:first-child > th:nth-child(7),
+.dataTables_scrollHead table thead tr:first-child > th:nth-child(7) {
+  color: #212529 !important;
+  background-color: #f8ac59 !important;
+}
+#tbliivxxrd thead tr:first-child > th:nth-child(8),
+.dataTables_scrollHead table thead tr:first-child > th:nth-child(8) {
+  color: #fff !important;
+  background-color: #1ab394 !important;
+}
 body.user-dark-mode table.dataTable tbody tr:hover,
 body.user-dark-mode table.dataTable tbody tr:hover > *,
 body.user-dark-mode .table-hover > tbody > tr:hover > * {
