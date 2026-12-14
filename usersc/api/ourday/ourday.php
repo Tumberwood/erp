@@ -218,12 +218,50 @@ final class OurDayApi
         if (!$acc) {
             $this->response(0, 'Akun tidak ditemukan.', null, 404);
         }
+        $trows = $this->rows("SELECT COALESCE(SUM(amount),0) AS stx FROM od_transactions WHERE wedding_id={$wid}");
+        $sumTx = (int)($trows[0]['stx'] ?? 0);
+        $brows = $this->rows("SELECT COALESCE(SUM(paid),0) AS spaid, COALESCE(SUM(budget),0) AS sbudget FROM od_budget_items WHERE wedding_id={$wid}");
+        $b = $brows[0] ?? ['spaid' => 0, 'sbudget' => 0];
+        $sumPaid = (int)($b['spaid'] ?? 0);
+        $sumBudget = (int)($b['sbudget'] ?? 0);
+        $targetAmount = (int)($acc['target_amount'] ?? 0);
+        $weddingDate = $acc['wedding_date'] ?: null;
+        $remaining = max($targetAmount - $sumTx, 0);
+        $monthsLeft = 1;
+        if ($weddingDate) {
+            $today = new DateTime('today');
+            $wd = DateTime::createFromFormat('Y-m-d', substr((string)$weddingDate, 0, 10));
+            if ($wd) {
+                $diffDays = (int)$today->diff($wd)->format('%r%a');
+                if ($diffDays <= 0) {
+                    $monthsLeft = 1;
+                } else {
+                    $monthsLeft = (int)ceil($diffDays / 30.4);
+                    if ($monthsLeft < 1) {
+                        $monthsLeft = 1;
+                    }
+                }
+            }
+        }
+        $perMonth = $remaining <= 0 ? 0 : (int)ceil($remaining / $monthsLeft);
+        $percent = $targetAmount > 0 ? ($sumTx / $targetAmount) * 100.0 : 0.0;
         $this->response(1, 'OK', [
             'partner_one' => (string)($acc['partner_one'] ?? ''),
             'partner_two' => (string)($acc['partner_two'] ?? ''),
-            'target_amount' => (int)($acc['target_amount'] ?? 0),
-            'wedding_date' => $acc['wedding_date'] ?: null,
+            'target_amount' => $targetAmount,
+            'wedding_date' => $weddingDate,
             'city' => (string)($acc['city'] ?? ''),
+            'summary' => [
+                'total_income' => 0,
+                'total_expense' => 0,
+                'fund_collected' => $sumTx,
+                'percent' => $percent,
+                'remaining_target' => $remaining,
+                'budget_paid_sum' => $sumPaid,
+                'budget_sum' => $sumBudget,
+                'per_month' => $perMonth,
+                'months_left' => $monthsLeft,
+            ],
         ]);
     }
 
