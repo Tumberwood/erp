@@ -138,6 +138,46 @@ final class OurDayApi
         return (int)$payload['wid'];
     }
 
+    public function register(): void
+    {
+        $in = $this->input();
+        $email = trim((string)($in['email'] ?? $in['username'] ?? ''));
+        $password = (string)($in['password'] ?? '');
+        if ($email === '' || $password === '') {
+            $this->response(0, 'Email dan password wajib diisi.', null, 400);
+        }
+        if (strlen($password) < 6) {
+            $this->response(0, 'Password minimal 6 karakter.', null, 400);
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->response(0, 'Format email tidak valid.', null, 400);
+        }
+        $emailSQL = $this->sqlString($email);
+        $exists = $this->rows("SELECT id FROM od_accounts WHERE email = {$emailSQL} LIMIT 1");
+        if (!empty($exists)) {
+            $this->response(0, 'Email sudah terdaftar.', null, 409);
+        }
+        $passSQL = $this->sqlString($password);
+        $this->query("INSERT INTO od_accounts (email, password, partner_one, partner_two, target_amount, wedding_date, city) VALUES ({$emailSQL}, {$passSQL}, '', '', 0, NULL, '')");
+        $rows = $this->rows("SELECT id,email,password,partner_one,partner_two,target_amount,wedding_date,city FROM od_accounts WHERE email = {$emailSQL} LIMIT 1");
+        $acc = $rows[0] ?? null;
+        if (!$acc) {
+            $this->response(0, 'Gagal membuat akun.', null, 500);
+        }
+        $token = $this->createToken((int)$acc['id']);
+        unset($acc['password']);
+        $this->response(1, 'Akun berhasil dibuat.', [
+            'token' => $token,
+            'profile' => [
+                'partner_one' => (string)($acc['partner_one'] ?? ''),
+                'partner_two' => (string)($acc['partner_two'] ?? ''),
+                'target_amount' => (int)($acc['target_amount'] ?? 0),
+                'wedding_date' => $acc['wedding_date'] ?: null,
+                'city' => (string)($acc['city'] ?? ''),
+            ],
+        ]);
+    }
+
     public function login(): void
     {
         $in = $this->input();
@@ -340,6 +380,14 @@ $method = $_GET['method'] ?? '';
 $requestMethod = $_SERVER['REQUEST_METHOD'];
 
 switch ($method) {
+    case 'register':
+        if ($requestMethod !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['status' => 0, 'message' => 'Method harus POST.', 'data' => null], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $api->register();
+        break;
     case 'login':
         if ($requestMethod !== 'POST') {
             http_response_code(405);
